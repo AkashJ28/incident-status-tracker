@@ -34,7 +34,12 @@ function IncidentForm({ onSubmit }) {
   const handleChange = (event) => {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
-    setErrors((current) => ({ ...current, [name]: "" }));
+    setErrors((current) => ({ ...current, [name]: "", form: "" }));
+  };
+
+  const handleSeveritySelect = (severity) => {
+    setForm((current) => ({ ...current, severity }));
+    setErrors((current) => ({ ...current, severity: "", form: "" }));
   };
 
   const handleSubmit = async (event) => {
@@ -61,28 +66,41 @@ function IncidentForm({ onSubmit }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <h2>Report an incident</h2>
-      {errors.form && <p role="alert">{errors.form}</p>}
+    <form className="incident-form" onSubmit={handleSubmit} noValidate>
+      <div className="panel-top-header">
+        <div>
+          <span className="section-eyebrow">NEW DISPATCH</span>
+          <h2>Report an Incident</h2>
+        </div>
+        <span className="panel-badge">OPEN ON SUBMIT</span>
+      </div>
 
-      <label>
-        Title
+      {errors.form && <p className="error-inline-banner" role="alert">{errors.form}</p>}
+
+      <div className="form-field">
+        <div className="label-row">
+          <label htmlFor="incident-title">Incident Title</label>
+          <span className="mono-counter">{form.title.trim().length}/120</span>
+        </div>
         <input
+          id="incident-title"
           name="title"
           value={form.title}
           onChange={handleChange}
+          placeholder="e.g., Auth token validation failing"
           minLength={3}
           maxLength={120}
           required
           aria-invalid={Boolean(errors.title)}
           aria-describedby={errors.title ? "incident-title-error" : undefined}
         />
-      </label>
-      {errors.title && <p id="incident-title-error" role="alert">{errors.title}</p>}
+        {errors.title && <p id="incident-title-error" className="field-error" role="alert">{errors.title}</p>}
+      </div>
 
-      <label>
-        Service
+      <div className="form-field">
+        <label htmlFor="incident-service">Affected Service</label>
         <select
+          id="incident-service"
           name="service"
           value={form.service}
           onChange={handleChange}
@@ -90,48 +108,62 @@ function IncidentForm({ onSubmit }) {
           aria-invalid={Boolean(errors.service)}
           aria-describedby={errors.service ? "incident-service-error" : undefined}
         >
-          <option value="">Select a service</option>
+          <option value="">Select affected service...</option>
           {services.map((service) => (
             <option key={service} value={service}>{service}</option>
           ))}
         </select>
-      </label>
-      {errors.service && <p id="incident-service-error" role="alert">{errors.service}</p>}
+        {errors.service && <p id="incident-service-error" className="field-error" role="alert">{errors.service}</p>}
+      </div>
 
-      <label>
-        Severity
-        <select
-          name="severity"
-          value={form.severity}
-          onChange={handleChange}
-          required
-          aria-invalid={Boolean(errors.severity)}
-          aria-describedby={errors.severity ? "incident-severity-error" : undefined}
-        >
-          {severities.map((severity) => (
-            <option key={severity} value={severity}>{severity}</option>
-          ))}
-        </select>
-      </label>
-      {errors.severity && <p id="incident-severity-error" role="alert">{errors.severity}</p>}
+      <div className="form-field">
+        <label>Severity Level</label>
+        <div className="severity-selector" role="radiogroup" aria-label="Severity Level">
+          {severities.map((level) => {
+            const active = form.severity === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`sev-pill sev-pill--${level.toLowerCase()}${active ? " is-active" : ""}`}
+                onClick={() => handleSeveritySelect(level)}
+              >
+                <span className="sev-dot" aria-hidden="true" />
+                {level}
+              </button>
+            );
+          })}
+        </div>
+        {errors.severity && <p className="field-error" role="alert">{errors.severity}</p>}
+      </div>
 
-      <label>
-        Description
+      <div className="form-field">
+        <div className="label-row">
+          <label htmlFor="incident-description">Impact &amp; Symptoms</label>
+          <span className="mono-counter">{form.description.trim().length}/1000</span>
+        </div>
         <textarea
+          id="incident-description"
           name="description"
+          rows={4}
           value={form.description}
           onChange={handleChange}
+          placeholder="Describe observed errors, affected endpoints, and customer impact..."
           minLength={10}
           maxLength={1000}
           required
           aria-invalid={Boolean(errors.description)}
           aria-describedby={errors.description ? "incident-description-error" : undefined}
         />
-      </label>
-      {errors.description && <p id="incident-description-error" role="alert">{errors.description}</p>}
+        {errors.description && (
+          <p id="incident-description-error" className="field-error" role="alert">{errors.description}</p>
+        )}
+      </div>
 
-      <button type="submit" disabled={submitting}>
-        {submitting ? "Submitting..." : "Create Incident"}
+      <button type="submit" className="btn-accent btn-full" disabled={submitting}>
+        {submitting ? "Dispatching..." : "+ Dispatch Incident"}
       </button>
     </form>
   );
