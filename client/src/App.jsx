@@ -1,122 +1,132 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useState } from "react";
+import FilterBar from "./components/FilterBar";
+import IncidentForm from "./components/IncidentForm";
+import IncidentList from "./components/IncidentList";
+import IncidentModal from "./components/IncidentModal";
+import SummaryCards from "./components/SummaryCards";
+import {
+  createIncident,
+  deleteIncident,
+  fetchIncidents,
+  fetchSummary,
+  updateIncident,
+} from "./services/api";
+import "./App.css";
+
+const initialFilters = { status: "", severity: "", service: "", search: "" };
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [incidents, setIncidents] = useState([]);
+  const [summary, setSummary] = useState({
+    total: 0,
+    open: 0,
+    investigating: 0,
+    resolved: 0,
+    critical: 0,
+  });
+  const [filters, setFilters] = useState(initialFilters);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedIncident, setSelectedIncident] = useState(null);
+
+  const loadData = useCallback(async (activeFilters) => {
+    setLoading(true);
+    setError("");
+    try {
+      const [incidentData, summaryData] = await Promise.all([
+        fetchIncidents(activeFilters),
+        fetchSummary(),
+      ]);
+      setIncidents(incidentData);
+      setSummary(summaryData);
+    } catch (err) {
+      setError(err.message || "Failed to load incidents.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData(filters);
+  }, [filters, loadData]);
+
+  const handleCreate = async (payload) => {
+    await createIncident(payload);
+    await loadData(filters);
+  };
+
+  const handleUpdate = async (id, payload) => {
+    await updateIncident(id, payload);
+    await loadData(filters);
+  };
+
+  const handleDelete = async (incident) => {
+    const confirmed = window.confirm(`Delete incident "${incident.title}"?`);
+    if (!confirmed) return;
+
+    setError("");
+    try {
+      await deleteIncident(incident._id);
+      await loadData(filters);
+    } catch (err) {
+      setError(err.message || "Failed to delete incident.");
+    }
+  };
+
+  const hasActiveFilters = Object.values(filters).some((value) => value.trim() !== "");
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <div className="app-shell">
+      <header className="app-header">
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+          <h1>Incident &amp; Service Status Tracker</h1>
+          <p className="app-subtitle">
+            Track active outages, triage severity, and document resolutions.
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={() => loadData(filters)}>
+            Retry
+          </button>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <SummaryCards summary={summary} />
+
+      <main className="main-grid">
+        <aside className="form-panel">
+          <IncidentForm onSubmit={handleCreate} />
+        </aside>
+
+        <section className="list-panel">
+          <FilterBar
+            filters={filters}
+            onChange={setFilters}
+            onClear={() => setFilters(initialFilters)}
+          />
+          <IncidentList
+            incidents={incidents}
+            loading={loading}
+            hasActiveFilters={hasActiveFilters}
+            onSelect={setSelectedIncident}
+            onDelete={handleDelete}
+          />
+        </section>
+      </main>
+
+      {selectedIncident && (
+        <IncidentModal
+          incident={selectedIncident}
+          onClose={() => setSelectedIncident(null)}
+          onSave={handleUpdate}
+        />
+      )}
+    </div>
+  );
 }
 
-export default App
+export default App;
